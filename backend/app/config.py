@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     # CORS
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:3000"]
 
+    # 管理员密钥
+    admin_key: str = "admin123"
+
     # 知识库数据目录
     knowledge_base_dir: str = str(DATA_DIR / "knowledge_base")
 

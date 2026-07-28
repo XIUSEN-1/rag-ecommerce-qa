@@ -331,7 +331,8 @@ class ChatService:
         msg_id = self._save_message(session_id, "assistant", full_answer, metadata={
             "latency_ms": round(latency, 1),
             "retrieval_count": len(top_contexts),
-            "rewritten_query": rewritten_query
+            "rewritten_query": rewritten_query,
+            "retrieval_sources": retrieval_data
         })
 
         # 存入热点缓存（供后续相同问题直接返回）

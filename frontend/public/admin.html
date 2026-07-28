@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚙ 管理后台 — 知识库检索系统</title>
+<style>
+  :root {
+    --primary: #FF6B6B; --primary-dark: #e85d5d;
+    --navy: #1a1a2e; --gray-50: #F8F9FA; --gray-100: #F0F2F5;
+    --gray-200: #E4E7EB; --gray-400: #A0A7B0; --gray-500: #636E72;
+    --radius: 12px; --radius-sm: 8px;
+    --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+    --mono: 'SF Mono', 'JetBrains Mono', monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: var(--font); background: #1a1a2e; color: #e0e0e0; padding: 24px; -webkit-font-smoothing: antialiased; }
+  .container { max-width: 1200px; margin: 0 auto; }
+
+  /* Login */
+  .login-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 80vh; gap: 20px; }
+  .login-screen h1 { font-size: 24px; color: white; }
+  .login-input { padding: 12px 16px; border-radius: var(--radius-sm); border: 2px solid #333; background: #2d2d44; color: white; font-size: 15px; width: 280px; outline: none; }
+  .login-input:focus { border-color: var(--primary); }
+  .login-btn { padding: 10px 28px; border-radius: var(--radius-sm); border: none; background: var(--primary); color: white; font-size: 14px; cursor: pointer; }
+
+  /* Header */
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+  .header h1 { font-size: 20px; color: white; }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .header-left .badge { background: var(--primary); color: white; padding: 3px 10px; border-radius: 20px; font-size: 12px; }
+  .header-right { display: flex; gap: 8px; }
+  .tab { padding: 8px 16px; border-radius: var(--radius-sm); border: 1px solid #333; background: transparent; color: #999; cursor: pointer; font-size: 13px; }
+  .tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+  .tab:hover:not(.active) { border-color: #555; color: white; }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .stat { background: #2d2d44; border-radius: var(--radius); padding: 20px; }
+  .stat .num { font-size: 28px; font-weight: 700; color: white; }
+  .stat .label { font-size: 12px; color: #888; margin-top: 4px; }
+
+  /* Panels */
+  .panel { background: #2d2d44; border-radius: var(--radius); padding: 24px; margin-bottom: 24px; }
+  .panel h2 { font-size: 16px; color: white; margin-bottom: 16px; }
+
+  /* Doc group */
+  .doc-group { margin-bottom: 16px; }
+  .doc-header { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #3d3d5c; border-radius: var(--radius-sm); cursor: pointer; font-size: 14px; color: white; }
+  .doc-header:hover { background: #4d4d6c; }
+  .doc-header .count { margin-left: auto; color: #888; font-size: 12px; }
+  .chunk-list { padding: 8px 0 8px 20px; }
+  .chunk-item { padding: 8px 12px; border-left: 2px solid #444; margin: 4px 0; font-size: 13px; color: #bbb; line-height: 1.5; }
+  .chunk-item:hover { border-left-color: var(--primary); background: #3d3d5c; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+
+  /* Search */
+  .search-bar { display: flex; gap: 8px; margin-bottom: 16px; }
+  .search-bar input { flex: 1; padding: 10px 14px; border-radius: var(--radius-sm); border: 2px solid #444; background: #1a1a2e; color: white; font-size: 14px; outline: none; }
+  .search-bar input:focus { border-color: var(--primary); }
+  .search-bar button { padding: 10px 20px; border-radius: var(--radius-sm); border: none; background: var(--primary); color: white; cursor: pointer; font-size: 14px; }
+
+  .hit-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #3d3d5c; }
+  .hit-item:last-child { border-bottom: none; }
+  .hit-score { font-family: var(--mono); font-size: 14px; min-width: 60px; }
+  .hit-score.high { color: #22c55e; }
+  .hit-score.mid { color: #f59e0b; }
+  .hit-score.low { color: #ef4444; }
+  .hit-content { font-size: 13px; color: #bbb; line-height: 1.5; flex: 1; }
+  .hit-child { font-size: 11px; color: #666; min-width: 60px; text-align: right; }
+
+  .hidden { display: none; }
+  .error { color: #ef4444; font-size: 13px; padding: 10px; }
+  .loading { color: #888; padding: 20px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="container" id="app">
+  <!-- Login Screen -->
+  <div class="login-screen" id="login-screen">
+    <h1>⚙ 管理后台</h1>
+    <p style="color:#888;font-size:14px;">请输入管理员密钥</p>
+    <input class="login-input" id="key-input" type="password" placeholder="管理员密钥" onkeydown="if(event.key==='Enter')login()">
+    <button class="login-btn" onclick="login()">进入后台</button>
+    <p id="login-error" class="hidden error">密钥错误</p>
+  </div>
+
+  <!-- Main Admin -->
+  <div id="admin-main" class="hidden">
+    <div class="header">
+      <div class="header-left">
+        <h1>⚙ 管理后台</h1>
+        <span class="badge">管理员</span>
+      </div>
+      <div class="header-right">
+        <button class="tab active" onclick="switchTab('overview',this)">📊 概览</button>
+        <button class="tab" onclick="switchTab('kb',this)">📚 知识库</button>
+        <button class="tab" onclick="switchTab('search',this)">🔍 检索测试</button>
+        <button class="tab" onclick="switchTab('history',this)">📋 会话</button>
+      </div>
+    </div>
+
+    <div id="tab-overview">
+      <div class="stats" id="stats"></div>
+      <div class="panel"><h2>📄 按文档分布</h2><div id="doc-stats"></div></div>
+    </div>
+
+    <div id="tab-kb" class="hidden">
+      <div class="panel" id="kb-panel"><h2>📚 知识库切片</h2><div id="kb-list"></div></div>
+    </div>
+
+    <div id="tab-search" class="hidden">
+      <div class="panel">
+        <h2>🔍 检索效果测试</h2>
+        <div class="search-bar">
+          <input id="search-input" placeholder="输入测试问题，如：退货运费谁出？" onkeydown="if(event.key==='Enter')doSearch()">
+          <button onclick="doSearch()">检索</button>
+        </div>
+        <div id="search-results"></div>
+      </div>
+    </div>
+
+    <div id="tab-history" class="hidden">
+      <div class="panel">
+        <h2>📋 最近会话</h2>
+        <div style="display:flex;gap:8px;margin-bottom:16px;">
+          <input id="session-input" placeholder="输入 Session ID" style="flex:1;padding:10px 14px;border-radius:8px;border:2px solid #444;background:#1a1a2e;color:white;font-size:14px;outline:none;" onkeydown="if(event.key==='Enter')loadSession()">
+          <button onclick="loadSession()" style="padding:10px 20px;border-radius:8px;border:none;background:var(--primary);color:white;cursor:pointer;">查看</button>
+        </div>
+        <div id="session-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let ADMIN_KEY = ''
+
+function getKey() {
+  const params = new URLSearchParams(window.location.search)
+  return params.get('key') || ''
+}
+
+// Auto-login from URL
+const urlKey = getKey()
+if (urlKey) {
+  ADMIN_KEY = urlKey
+  initAdmin()
+} else {
+  document.getElementById('login-screen').classList.remove('hidden')
+}
+
+function login() {
+  const key = document.getElementById('key-input').value
+  if (!key) return
+  ADMIN_KEY = key
+  document.getElementById('login-error').classList.add('hidden')
+  initAdmin()
+}
+
+async function initAdmin() {
+  // Verify key first
+  const resp = await fetch(`/api/admin/vector-db?key=${ADMIN_KEY}`)
+  if (resp.status === 403) {
+    document.getElementById('login-error').classList.remove('hidden')
+    return
+  }
+  document.getElementById('login-screen').classList.add('hidden')
+  document.getElementById('admin-main').classList.remove('hidden')
+  loadOverview()
+}
+
+async function api(path) {
+  const resp = await fetch(`${path}${path.includes('?') ? '&' : '?'}key=${ADMIN_KEY}`)
+  if (resp.status === 403) { alert('密钥已失效，请刷新页面'); return null }
+  return resp.json()
+}
+
+async function loadOverview() {
+  const data = await api('/api/admin/vector-db')
+  if (!data) return
+
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="num">${data.total_parents}</div><div class="label">父块（生成用）</div></div>
+    <div class="stat"><div class="num">${data.total_children}</div><div class="label">子块（检索用）</div></div>
+    <div class="stat"><div class="num">${data.children_total || data.total_children}</div><div class="label">FAISS 向量数</div></div>
+    <div class="stat"><div class="num">${Object.keys(data.by_document||{}).length}</div><div class="label">来源文档数</div></div>
+  `
+
+  // Doc distribution
+  const docHtml = Object.entries(data.by_document || {}).map(([doc, chunks]) =>
+    `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #3d3d5c;font-size:13px">
+      <span style="color:white">${doc}</span>
+      <span style="color:#888">${chunks.length} 个切片</span>
+    </div>`
+  ).join('')
+  document.getElementById('doc-stats').innerHTML = docHtml || '<div style="color:#666">暂无数据</div>'
+
+  // KB tab
+  const kbHtml = Object.entries(data.by_document || {}).map(([doc, chunks]) => `
+    <div class="doc-group">
+      <div class="doc-header" onclick="toggleDoc('doc-${doc.replace(/[^a-zA-Z0-9]/g,'')}')">
+        <span>📄 ${doc}</span>
+        <span class="count">${chunks.length} 切片</span>
+      </div>
+      <div class="chunk-list hidden" id="doc-${doc.replace(/[^a-zA-Z0-9]/g,'')}">
+        ${chunks.map(c => `<div class="chunk-item">[${c.id}] ${c.content}</div>`).join('')}
+      </div>
+    </div>
+  `).join('')
+  document.getElementById('kb-list').innerHTML = kbHtml || '<div style="color:#666">暂无知识库数据</div>'
+}
+
+function toggleDoc(id) {
+  const el = document.getElementById(id)
+  el.classList.toggle('hidden')
+}
+
+async function doSearch() {
+  const q = document.getElementById('search-input').value
+  if (!q) return
+  const el = document.getElementById('search-results')
+  el.innerHTML = '<div class="loading">检索中...</div>'
+
+  const data = await api(`/api/admin/vector-db/search&query=${encodeURIComponent(q)}`)
+  if (!data) { el.innerHTML = '<div class="error">检索失败</div>'; return }
+
+  if (!data.hits || data.hits.length === 0) {
+    el.innerHTML = '<div style="color:#888;padding:10px;">无匹配结果</div>'
+    return
+  }
+
+  el.innerHTML = `<div style="font-size:13px;color:#888;margin-bottom:12px;">找到 ${data.total_hits} 条相关结果</div>
+    ${data.hits.map(h => {
+      const cls = h.score > 0.6 ? 'high' : h.score > 0.3 ? 'mid' : 'low'
+      return `<div class="hit-item">
+        <span class="hit-score ${cls}">${(h.score*100).toFixed(0)}%</span>
+        <span class="hit-content">${h.content_preview}</span>
+        <span class="hit-child">${h.child_count} 子块</span>
+      </div>`
+    }).join('')}`
+}
+
+async function loadSession() {
+  const sid = document.getElementById('session-input').value
+  if (!sid) return
+  const el = document.getElementById('session-result')
+  el.innerHTML = '<div class="loading">加载中...</div>'
+
+  const data = await api(`/api/admin/history/${encodeURIComponent(sid)}`)
+  if (!data || !data.messages) { el.innerHTML = '<div class="error">会话不存在</div>'; return }
+
+  el.innerHTML = `<div style="font-size:13px;color:#888;margin-bottom:12px;">共 ${data.messages.length} 条消息</div>
+    ${data.messages.map(m => {
+      const meta = m.metadata || {}
+      const sources = meta.retrieval_sources || []
+      return `<div style="background:#3d3d5c;border-radius:8px;padding:14px;margin-bottom:10px;">
+        <div style="display:flex;gap:8px;margin-bottom:8px;">
+          <span style="background:${m.role === 'user' ? '#4d4d6c' : 'var(--primary)'};border-radius:20px;padding:2px 10px;font-size:11px;color:white;">${m.role === 'user' ? '用户' : '助手'}</span>
+          <span style="font-size:11px;color:#666;">${m.created_at || ''}</span>
+        </div>
+        <div style="font-size:14px;line-height:1.6;color:#ddd;">${m.content.slice(0,300)}</div>
+        ${m.role === 'assistant' && sources.length ? `
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid #4d4d6c;">
+            <div style="font-size:11px;color:#888;margin-bottom:6px;">📖 检索来源 (${sources.length})</div>
+            ${sources.map(s => `<div style="font-size:12px;color:#aaa;padding:2px 0;">
+              <span style="color:${s.score > 0.6 ? '#22c55e' : s.score > 0.3 ? '#f59e0b' : '#ef4444'};">${(s.score*100).toFixed(0)}%</span>
+              <span style="margin-left:8px;">${s.source_doc.split('/').pop() || s.source_doc}</span>
+            </div>`).join('')}
+          </div>
+        ` : ''}
+      </div>`
+    }).join('')}`
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'))
+  btn.classList.add('active')
+  document.querySelectorAll('[id^="tab-"]').forEach(t => t.classList.add('hidden'))
+  document.getElementById(`tab-${name}`).classList.remove('hidden')
+  if (name === 'kb') loadOverview()
+}
+</script>
+</body>
+</html>

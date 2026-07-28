@@ -182,9 +182,14 @@ class ChatService:
         search_results, reranked = self._perform_retrieval(rewritten_query, query_emb)
 
         # 步骤 3：兜底判断
+        # 判断是否使用了 Reranker（分数来自 CrossEncoder 而非融合回退）
+        used_reranker = reranked and abs(reranked[0].get("rerank_score", 0) -
+                                          reranked[0].get("fusion_score", 0)) > 0.001
+        # Reranker 分数分布不同（范围更宽），用更低的阈值
+        threshold = 0.2 if used_reranker else 0.6
         top_scores = [r.get("rerank_score", r.get("fusion_score", 0))
                       for r in reranked[:settings.final_parent_top_k]]
-        fallback_decision = should_fallback(query, top_scores)
+        fallback_decision = should_fallback(query, top_scores, threshold=threshold)
 
         # 步骤 4：生成或兜底
         if fallback_decision["need_fallback"]:

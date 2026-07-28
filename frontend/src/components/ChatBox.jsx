@@ -28,9 +28,6 @@ export default function ChatBox({ sessionId }) {
       <MessageList
         messages={messages}
         streamingContent={streamingContent}
-        sources={sources}
-        showRetrieval={showRetrieval}
-        setShowRetrieval={setShowRetrieval}
         isLoading={isLoading}
       />
 
@@ -38,7 +35,7 @@ export default function ChatBox({ sessionId }) {
         <RetrievalProcess sources={sources} />
       )}
 
-      {messages.length === 1 && !isLoading && (
+      {!isLoading && messages.length === 1 && (
         <div className="suggestions">
           {suggestions.map((text, i) => (
             <button key={i} className="suggestion-btn" onClick={() => send(text)}>
@@ -55,12 +52,6 @@ export default function ChatBox({ sessionId }) {
           </button>
         </div>
       )}
-
-      <FeedbackButtons
-        sessionId={sessionId}
-        messages={messages}
-        streamingContent={streamingContent}
-      />
 
       <form className="input-area" onSubmit={handleSubmit}>
         <input

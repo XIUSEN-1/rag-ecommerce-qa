@@ -8,7 +8,9 @@ export default function MessageItem({ message }) {
 
   return (
     <div className={`message ${isUser ? 'user' : 'assistant'}`}>
-      <div className="avatar">{isUser ? '🧑' : '🤖'}</div>
+      <div className={`avatar ${isUser ? 'user-avatar' : 'ai-avatar'}`}>
+        {isUser ? '🧑' : '🤖'}
+      </div>
       <div className="bubble">
         <ReactMarkdown remarkPlugins={[remarkGfm]}>
           {message.content}

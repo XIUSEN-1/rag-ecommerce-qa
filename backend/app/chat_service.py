@@ -193,18 +193,44 @@ class ChatService:
 
         # 步骤 4：生成或兜底
         if fallback_decision["need_fallback"]:
-            if progress_callback:
-                progress_callback({"step": "fallback", "label": "无法回答"})
-            fallback_resp = generate_fallback_response(fallback_decision["reasons"])
-            # 保存系统消息
-            self._save_message(session_id, "assistant", fallback_resp["answer"],
-                               metadata=fallback_resp["metadata"])
-            yield json.dumps({
-                "type": "fallback",
-                "answer": fallback_resp["answer"],
-                "metadata": fallback_resp["metadata"]
-            }, ensure_ascii=False)
-            return
+            reasons = fallback_decision.get("reasons", [])
+            # 判断是否仅因检索质量不足，而非敏感/转人工
+            is_retrieval_only = not any("敏感" in r or "人工" in r or "主动" in r
+                                        for r in reasons)
+            if is_retrieval_only:
+                # 仅检索无结果 → 用 DeepSeek 无上下文自然回应
+                if progress_callback:
+                    progress_callback({"step": "generate", "label": "正在生成回答..."})
+                history = self._get_history(session_id)
+                no_context_prompt = (
+                    "你是一个友好的电商客服助手。"
+                    "用户说了一句和你的知识库无关的话（可能是问候、闲聊或其他内容）。"
+                    "请用自然的客服口吻回应，保持友好，并引导用户提出关于退换货、"
+                    "物流、商品等方面的问题。回答要简短自然。\n\n"
+                    f"用户：{query}"
+                )
+                full_answer = ""
+                async for text in self.generator.stream_chat(no_context_prompt):
+                    full_answer += text
+                    yield json.dumps({"type": "stream", "content": text}, ensure_ascii=False)
+                self._save_message(session_id, "assistant", full_answer)
+                latency = round((time.time() - start_time) * 1000, 1)
+                yield json.dumps({"type": "done", "message_id": "", "sources": [],
+                                   "latency_ms": latency}, ensure_ascii=False)
+                return
+            else:
+                # 敏感词/主动转人工 → 返回转人工模板
+                if progress_callback:
+                    progress_callback({"step": "fallback", "label": "无法回答"})
+                fallback_resp = generate_fallback_response(reasons)
+                self._save_message(session_id, "assistant", fallback_resp["answer"],
+                                   metadata=fallback_resp["metadata"])
+                yield json.dumps({
+                    "type": "fallback",
+                    "answer": fallback_resp["answer"],
+                    "metadata": fallback_resp["metadata"]
+                }, ensure_ascii=False)
+                return
 
         # 取 Top K 父块
         top_contexts = reranked[:settings.final_parent_top_k]

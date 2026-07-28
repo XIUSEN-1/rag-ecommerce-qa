@@ -3,6 +3,7 @@ import time
 import uuid
 import asyncio
 from typing import AsyncGenerator
+from collections import OrderedDict
 
 from .config import settings
 from .database import get_db
@@ -13,6 +14,42 @@ from .query_rewriter import QueryRewriter
 from .generator import Generator
 from .fallback import should_fallback, generate_fallback_response
 from .data_ingestion import FaissIndexManager
+
+
+class QueryCache:
+    """热点查询缓存（LRU），避免重复检索热门问题"""
+
+    def __init__(self, capacity: int = 20):
+        self._cache: OrderedDict[str, dict] = OrderedDict()
+        self._capacity = capacity
+
+    def _normalize(self, query: str) -> str:
+        """标准化查询文本作为缓存键"""
+        import re
+        q = query.strip().lower()
+        q = re.sub(r'[^一-鿿\w]', '', q)  # 去标点，保留中文+英文
+        return q
+
+    def get(self, query: str) -> dict | None:
+        key = self._normalize(query)
+        if key in self._cache:
+            self._cache.move_to_end(key)
+            return self._cache[key]
+        return None
+
+    def set(self, query: str, answer: str, sources: list, latency_ms: float):
+        key = self._normalize(query)
+        if len(self._cache) >= self._capacity:
+            self._cache.popitem(last=False)
+        self._cache[key] = {
+            "answer": answer,
+            "sources": sources,
+            "latency_ms": latency_ms,
+            "cached": True
+        }
+
+
+query_cache = QueryCache(capacity=20)
 
 
 class ChatService:
@@ -165,6 +202,20 @@ class ChatService:
             - {"type": "done", "message_id": "...", "sources": [...], "latency_ms": ...}  结束信号
         """
         start_time = time.time()
+
+        # 步骤 0：热点查询缓存
+        cached = query_cache.get(query)
+        if cached:
+            latency = round((time.time() - start_time) * 1000, 1)
+            yield json.dumps({"type": "stream", "content": cached["answer"]}, ensure_ascii=False)
+            yield json.dumps({
+                "type": "done", "message_id": "",
+                "sources": cached.get("sources", []),
+                "latency_ms": latency,
+                "cached": True
+            }, ensure_ascii=False)
+            return
+
         self._ensure_faiss()
 
         # 步骤 0：查询改写
@@ -282,6 +333,9 @@ class ChatService:
             "retrieval_count": len(top_contexts),
             "rewritten_query": rewritten_query
         })
+
+        # 存入热点缓存（供后续相同问题直接返回）
+        query_cache.set(query, full_answer, retrieval_data, latency)
 
         # 发送结束信号（含元数据和溯源信息）
         yield json.dumps({

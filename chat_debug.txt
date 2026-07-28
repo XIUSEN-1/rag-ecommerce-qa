@@ -1,3 +1,0 @@
-event: message
-data: {"type": "fallback", "answer": "抱歉，您的问题超出了我的知识范围。\n我已为您登记了工单，我们的客服专员将在24小时内联系您。\n您也可以拨打客服热线 400-xxx-xxxx 直接咨询。\n📋 工单 #43848f45", "metadata": {"type": "fallback", "reasons": ["检索得分不足（平均分0.00 < 0.6）", "无检索结果"], "ticket_id": "TK-43848f45"}}
-

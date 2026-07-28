@@ -8,10 +8,15 @@ from .database import get_db
 
 class Generator:
     def __init__(self):
-        self.client = OpenAI(
-            api_key=settings.deepseek_api_key,
-            base_url=settings.deepseek_base_url
-        )
+        self._client = None
+
+    def _get_client(self):
+        if self._client is None:
+            self._client = OpenAI(
+                api_key=settings.deepseek_api_key,
+                base_url=settings.deepseek_base_url
+            )
+        return self._client
 
     def build_prompt(self, query: str, contexts: list[dict],
                      history: list[dict]) -> str:
@@ -49,7 +54,7 @@ class Generator:
 
     async def stream_chat(self, prompt: str) -> AsyncGenerator[str, None]:
         """流式调用 DeepSeek API，逐 chunk 输出"""
-        stream = self.client.chat.completions.create(
+        stream = self._get_client().chat.completions.create(
             model=settings.deepseek_model,
             messages=[{"role": "user", "content": prompt}],
             stream=True,

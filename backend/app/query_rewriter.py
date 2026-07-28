@@ -4,10 +4,15 @@ from .config import settings
 
 class QueryRewriter:
     def __init__(self):
-        self.client = OpenAI(
-            api_key=settings.deepseek_api_key,
-            base_url=settings.deepseek_base_url
-        )
+        self._client = None
+
+    def _get_client(self):
+        if self._client is None:
+            self._client = OpenAI(
+                api_key=settings.deepseek_api_key,
+                base_url=settings.deepseek_base_url
+            )
+        return self._client
 
     def rewrite(self, query: str) -> str:
         """将口语化问题改写为标准查询"""
@@ -17,7 +22,7 @@ class QueryRewriter:
 标准查询语句："""
 
         try:
-            resp = self.client.chat.completions.create(
+            resp = self._get_client().chat.completions.create(
                 model=settings.deepseek_model,
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.1,

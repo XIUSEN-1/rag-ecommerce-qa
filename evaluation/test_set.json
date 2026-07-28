@@ -1,0 +1,72 @@
+[
+  {
+    "id": 1,
+    "category": "退货",
+    "query": "退货运费谁出？",
+    "expected_answer": "退货运费由买方承担，质量问题除外",
+    "expected_chunk_ids": [1]
+  },
+  {
+    "id": 2,
+    "category": "退货",
+    "query": "7天无理由退货是什么意思？",
+    "expected_answer": "商品签收后7天内可申请无理由退货，不影响二次销售即可",
+    "expected_chunk_ids": [2]
+  },
+  {
+    "id": 3,
+    "category": "退货",
+    "query": "退款多久到账？",
+    "expected_answer": "支付宝/微信1-3个工作日，银行卡3-7个工作日",
+    "expected_chunk_ids": [3]
+  },
+  {
+    "id": 4,
+    "category": "物流",
+    "query": "发货后几天能到？",
+    "expected_answer": "同城1-2天，省内2-3天，跨省3-5天",
+    "expected_chunk_ids": [4]
+  },
+  {
+    "id": 5,
+    "category": "物流",
+    "query": "满多少包邮？",
+    "expected_answer": "满99元包邮，偏远地区除外",
+    "expected_chunk_ids": [5]
+  },
+  {
+    "id": 6,
+    "category": "物流",
+    "query": "可以选什么快递？",
+    "expected_answer": "顺丰、中通、圆通、韵达、EMS等",
+    "expected_chunk_ids": [6]
+  },
+  {
+    "id": 7,
+    "category": "商品",
+    "query": "尺码不合适怎么办？",
+    "expected_answer": "支持7天无理由退换货，建议申请退换",
+    "expected_chunk_ids": [7]
+  },
+  {
+    "id": 8,
+    "category": "商品",
+    "query": "商品有质量问题怎么处理？",
+    "expected_answer": "48小时内联系客服并提供凭证，可退款/换货/补偿",
+    "expected_chunk_ids": [8]
+  },
+  {
+    "id": 9,
+    "category": "退货",
+    "query": "哪些商品不支持退货？",
+    "expected_answer": "定制商品、贴身衣物、食品等特殊品类",
+    "expected_chunk_ids": [9]
+  },
+  {
+    "id": 10,
+    "category": "物流",
+    "query": "大促期间发货慢吗？",
+    "expected_answer": "退货退款时效可能延长至15个工作日",
+    "expected_chunk_ids": [10]
+  }
+]

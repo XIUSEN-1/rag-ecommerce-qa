@@ -20,12 +20,15 @@ def _resolve_model_path(model_name: str) -> str:
     ]:
         for snap_name in ["master", "main"]:
             model_path = os.path.join(cache_dir, repo_style(model_name), "snapshots", snap_name)
-            if os.path.exists(os.path.join(model_path, "pytorch_model.bin")):
-                print(f"[Reranker] Found model in local cache: {model_path}")
-                return model_path
-            if os.path.exists(os.path.join(model_path, "model.safetensors")):
-                print(f"[Reranker] Found model in local cache: {model_path}")
-                return model_path
+            for weight_file in ["pytorch_model.bin", "model.safetensors"]:
+                file_path = os.path.join(model_path, weight_file)
+                if os.path.exists(file_path):
+                    # 检查是否是不完整的下载
+                    if file_path.endswith(".incomplete") or \
+                       os.path.getsize(file_path) < 1024 * 1024:  # < 1MB 太小
+                        continue
+                    print(f"[Reranker] Found model in local cache: {model_path}")
+                    return model_path
     print(f"[Reranker] Local cache not found, using model name: {model_name}")
     return model_name
 
@@ -51,16 +54,24 @@ class Reranker:
     def load(self):
         if self._model is None:
             model_path = _resolve_model_path(settings.reranker_model_name)
-            if model_path != settings.reranker_model_name:
-                os.environ["TRANSFORMERS_OFFLINE"] = "1"
-                os.environ["HF_HUB_OFFLINE"] = "1"
-            print(f"[Reranker] Loading model from: {model_path}")
-            self._model = CrossEncoder(
-                model_path,
-                trust_remote_code=True
-            )
-            self._model.model.eval()
-            print("[Reranker] Model loaded successfully")
+            # 模型未下载完成时跳过
+            if model_path == settings.reranker_model_name:
+                print("[Reranker] Model not available locally, skipping")
+                return None
+            os.environ["TRANSFORMERS_OFFLINE"] = "1"
+            os.environ["HF_HUB_OFFLINE"] = "1"
+            try:
+                import signal
+                print(f"[Reranker] Loading model from: {model_path}")
+                self._model = CrossEncoder(
+                    model_path,
+                    trust_remote_code=True
+                )
+                self._model.model.eval()
+                print("[Reranker] Model loaded successfully")
+            except Exception as e:
+                print(f"[Reranker] Failed to load: {e}")
+                self._model = None
         return self._model
 
     def rerank(self, query: str, candidates: list[dict]) -> list[dict]:

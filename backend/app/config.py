@@ -2,6 +2,10 @@ from pydantic_settings import BaseSettings
 from pathlib import Path
 
 
+# 数据目录（避免中文路径，FAISS C 库不支持）
+DATA_DIR = Path("D:/claude_woskspace/rag_data")
+
+
 class Settings(BaseSettings):
     # DeepSeek API
     deepseek_api_key: str = ""
@@ -13,11 +17,11 @@ class Settings(BaseSettings):
     reranker_model_name: str = "BAAI/bge-reranker-large"
 
     # 数据库
-    sqlite_path: str = "data/rag.db"
+    sqlite_path: str = str(DATA_DIR / "rag.db")
 
     # FAISS 索引路径
-    faiss_index_path: str = "data/faiss_index.bin"
-    faiss_id_map_path: str = "data/faiss_id_map.json"
+    faiss_index_path: str = str(DATA_DIR / "faiss_index.bin")
+    faiss_id_map_path: str = str(DATA_DIR / "faiss_id_map.json")
 
     # 切片参数
     parent_chunk_size: int = 500
@@ -41,11 +45,22 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:3000"]
 
     # 知识库数据目录
-    knowledge_base_dir: str = "data/knowledge_base"
+    knowledge_base_dir: str = str(DATA_DIR / "knowledge_base")
 
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
+        extra = "ignore"  # 忽略 .env 中多余的变量
+
+
+# 额外手动从项目根目录加载 .env（兼容从 backend/ 目录启动的情况）
+import os
+_project_env = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), ".env")
+if os.path.exists(_project_env):
+    from dotenv import load_dotenv
+    load_dotenv(_project_env, override=False)
+    # 重新加载 settings 使 env 变量生效
+    settings = Settings()
 
 
 settings = Settings()

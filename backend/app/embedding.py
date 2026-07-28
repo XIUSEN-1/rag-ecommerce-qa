@@ -4,25 +4,22 @@ from sentence_transformers import SentenceTransformer
 from .config import settings
 
 
+BGE_QUERY_PREFIX = "为这个句子生成表示以用于检索相关文章："
+
+
 def _resolve_model_path(model_name: str) -> str:
     """优先从本地缓存加载模型，避免联网"""
-    # 检查 ModelScope 缓存
-    ms_path = os.path.join(
-        os.path.expanduser("~"), ".cache", "modelscope", "models",
-        model_name.replace("/", "--"), "snapshots", "master"
-    )
-    if os.path.exists(os.path.join(ms_path, "pytorch_model.bin")):
-        print(f"[Embedding] Found model in ModelScope cache: {ms_path}")
-        return ms_path
-    # 检查 HuggingFace 缓存
-    hf_path = os.path.join(
-        os.path.expanduser("~"), ".cache", "huggingface", "hub",
-        f"models--{model_name.replace('/', '--')}", "snapshots", "main"
-    )
-    if os.path.exists(os.path.join(hf_path, "pytorch_model.bin")):
-        print(f"[Embedding] Found model in HF cache: {hf_path}")
-        return hf_path
-    # 回退到 model name（可能触发联网下载）
+    for cache_dir, repo_style in [
+        (os.path.join(os.path.expanduser("~"), ".cache", "modelscope", "models"),
+         lambda n: n.replace("/", "--")),
+        (os.path.join(os.path.expanduser("~"), ".cache", "huggingface", "hub"),
+         lambda n: f"models--{n.replace('/', '--')}"),
+    ]:
+        for snap_name in ["master", "main"]:
+            model_path = os.path.join(cache_dir, repo_style(model_name), "snapshots", snap_name)
+            if os.path.exists(os.path.join(model_path, "pytorch_model.bin")):
+                print(f"[Embedding] Found model in local cache: {model_path}")
+                return model_path
     print(f"[Embedding] Local cache not found, using model name: {model_name}")
     return model_name
 
@@ -39,9 +36,10 @@ class EmbeddingModel:
     def load(self):
         if self._model is None:
             model_path = _resolve_model_path(settings.embedding_model_name)
+            if model_path != settings.embedding_model_name:
+                os.environ["TRANSFORMERS_OFFLINE"] = "1"
+                os.environ["HF_HUB_OFFLINE"] = "1"
             print(f"[Embedding] Loading model from: {model_path}")
-            os.environ["TRANSFORMERS_OFFLINE"] = "1"
-            os.environ["HF_HUB_OFFLINE"] = "1"
             self._model = SentenceTransformer(
                 model_path,
                 trust_remote_code=True
@@ -60,8 +58,9 @@ class EmbeddingModel:
 
     def encode_query(self, text: str) -> np.ndarray:
         model = self.load()
+        prefixed_text = f"{BGE_QUERY_PREFIX}{text}"
         embedding = model.encode(
-            text,
+            prefixed_text,
             normalize_embeddings=True,
             show_progress_bar=False
         )

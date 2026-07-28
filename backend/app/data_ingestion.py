@@ -1,6 +1,4 @@
 import json
-import os
-import pickle
 import numpy as np
 import faiss
 from pathlib import Path

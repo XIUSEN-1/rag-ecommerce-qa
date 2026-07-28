@@ -1,5 +1,5 @@
 import re
-from typing import List, Tuple
+from typing import List
 
 
 def split_into_paragraphs(text: str) -> List[str]:
@@ -11,7 +11,7 @@ def split_into_paragraphs(text: str) -> List[str]:
 def create_parent_chunks(text: str, source_doc: str,
                          max_size: int = 500,
                          overlap: int = 50) -> List[dict]:
-    """创建父块：按段落切，超过max_size时递归切割"""
+    """创建父块：按段落累积，超过max_size时输出并保留重叠"""
     paragraphs = split_into_paragraphs(text)
     chunks = []
     buffer = ""
@@ -21,7 +21,9 @@ def create_parent_chunks(text: str, source_doc: str,
         else:
             if buffer:
                 chunks.append({"content": buffer.strip(), "source_doc": source_doc})
-            buffer = para
+            # 保留末尾 overlap 字符作为下一块的前缀重叠
+            overlap_text = buffer[-overlap:] if len(buffer) > overlap else ""
+            buffer = (overlap_text + "\n\n" + para).strip() if overlap_text else para
     if buffer:
         chunks.append({"content": buffer.strip(), "source_doc": source_doc})
     return chunks

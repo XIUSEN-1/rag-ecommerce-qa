@@ -8,10 +8,11 @@ venv/
 .env
 
 # Data
-data/*.db
-data/faiss_index.bin
-data/faiss_id_map.json
+*.db
+*faiss_index.bin
+*faiss_id_map.json
 data/raw/
+backend/data/
 
 # Node
 frontend/node_modules/

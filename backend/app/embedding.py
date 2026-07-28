@@ -49,12 +49,14 @@ class EmbeddingModel:
 
     def encode(self, texts: list[str]) -> np.ndarray:
         model = self.load()
-        embeddings = model.encode(
-            texts,
-            normalize_embeddings=True,
-            show_progress_bar=False
-        )
-        return np.array(embeddings, dtype=np.float32)
+        # 分批处理，避免 Windows 多进程死锁
+        batch_size = 200
+        all_embs = []
+        for i in range(0, len(texts), batch_size):
+            batch = texts[i:i+batch_size]
+            embs = model.encode(batch, normalize_embeddings=True, show_progress_bar=False)
+            all_embs.append(np.array(embs, dtype=np.float32))
+        return np.vstack(all_embs)
 
     def encode_query(self, text: str) -> np.ndarray:
         model = self.load()

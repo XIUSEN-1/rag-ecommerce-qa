@@ -2,9 +2,7 @@
 
 > 基于 RAG（检索增强生成）的智能电商客服助手 | 简历项目 | 目标：展示 RAG 全链路工程能力
 
-[![CI](https://github.com/your-username/rag-ecommerce-qa/actions/workflows/ci.yml/badge.svg)](https://github.com/your-username/rag-ecommerce-qa/actions/workflows/ci.yml)
 
----
 
 ## 📊 核心指标
 

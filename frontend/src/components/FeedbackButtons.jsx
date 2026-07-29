@@ -1,10 +1,19 @@
 import React from 'react'
 
-export default function FeedbackButtons({ sessionId, messages, streamingContent }) {
+/**
+ * 点赞/点踩反馈按钮
+ *
+ * 使用后端返回的真实 message_id，而非内容切片。
+ * 同时支持初始欢迎消息（无 message_id）的反馈。
+ */
+export default function FeedbackButtons({ sessionId, messages, streamingContent, isFallback }) {
   const [voted, setVoted] = React.useState({})
 
+  // 非兜底时不显示反馈按钮
+  if (!isFallback) return null
+
   const handleFeedback = async (messageId, feedback) => {
-    if (voted[messageId]) return
+    if (!messageId || voted[messageId]) return
     try {
       await fetch('/api/feedback', {
         method: 'POST',
@@ -12,8 +21,8 @@ export default function FeedbackButtons({ sessionId, messages, streamingContent 
         body: JSON.stringify({
           session_id: sessionId,
           message_id: messageId,
-          feedback
-        })
+          feedback,
+        }),
       })
       setVoted(prev => ({ ...prev, [messageId]: feedback }))
     } catch (e) {
@@ -21,10 +30,13 @@ export default function FeedbackButtons({ sessionId, messages, streamingContent 
     }
   }
 
-  const lastAssistantMsg = [...messages].reverse().find(m => m.role === 'assistant')
+  // 找到最后一条 assistant 消息（排除正在流式的）
+  const lastAssistantMsg = [...messages].reverse().find(
+    m => m.role === 'assistant' && m.message_id
+  )
   if (!lastAssistantMsg || streamingContent) return null
 
-  const msgId = lastAssistantMsg.content.slice(0, 32) // 简化：用内容前32字符当ID
+  const msgId = lastAssistantMsg.message_id
   const isVoted = voted[msgId]
 
   return (

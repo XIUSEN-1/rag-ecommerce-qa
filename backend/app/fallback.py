@@ -23,9 +23,17 @@ def wants_human(query: str) -> bool:
 def should_fallback(query: str, top_scores: list[float],
                     threshold: float = 0.6) -> dict:
     """判断是否需要人工兜底，返回决策结果"""
-    avg_score = sum(top_scores) / len(top_scores) if top_scores else 0.0
     reasons = []
 
+    # 提前处理空检索结果
+    if not top_scores:
+        return {
+            "need_fallback": True,
+            "reasons": ["无检索结果"],
+            "avg_score": 0.0
+        }
+
+    avg_score = sum(top_scores) / len(top_scores)
     is_sensitive = detect_sensitive(query)
     wants_manual = wants_human(query)
     low_score = avg_score < threshold
@@ -36,8 +44,6 @@ def should_fallback(query: str, top_scores: list[float],
         reasons.append("检测到敏感关键词")
     if wants_manual:
         reasons.append("用户主动要求转人工")
-    if top_scores is None or len(top_scores) == 0:
-        reasons.append("无检索结果")
 
     need_fallback = low_score or is_sensitive or wants_manual or not top_scores
 

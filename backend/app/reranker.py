@@ -1,47 +1,27 @@
+"""BGE-Reranker 重排序器
+
+使用 CrossEncoder 模型对检索候选进行精排，计算 query-document 相关性分数。
+单例模式，支持模型不可用时的降级处理。
+"""
+import logging
 import numpy as np
-import os
 from sentence_transformers import CrossEncoder
-from typing import Optional, Callable
 
 from .config import settings
 from .database import get_db
+from .model_utils import resolve_model_path, set_offline_mode
 
-
-def _resolve_model_path(model_name: str) -> str:
-    """优先从本地缓存加载模型，避免联网
-
-    检查顺序：ModelScope 缓存 → HuggingFace 缓存 → 直接使用模型名（在线下载）
-    """
-    for cache_dir, repo_style in [
-        (os.path.join(os.path.expanduser("~"), ".cache", "modelscope", "models"),
-         lambda n: n.replace("/", "--")),
-        (os.path.join(os.path.expanduser("~"), ".cache", "huggingface", "hub"),
-         lambda n: f"models--{n.replace('/', '--')}"),
-    ]:
-        for snap_name in ["master", "main"]:
-            model_path = os.path.join(cache_dir, repo_style(model_name), "snapshots", snap_name)
-            for weight_file in ["pytorch_model.bin", "model.safetensors"]:
-                file_path = os.path.join(model_path, weight_file)
-                if os.path.exists(file_path):
-                    # 检查是否是不完整的下载
-                    if file_path.endswith(".incomplete") or \
-                       os.path.getsize(file_path) < 1024 * 1024:  # < 1MB 太小
-                        continue
-                    print(f"[Reranker] Found model in local cache: {model_path}")
-                    return model_path
-    print(f"[Reranker] Local cache not found, using model name: {model_name}")
-    return model_name
+logger = logging.getLogger(__name__)
 
 
 class Reranker:
-    """BGE-Reranker 重排序器（单例模式）
+    """BGE-Reranker 重排序器（单例）
 
-    对混合检索后的父块候选列表进行精排，使用 CrossEncoder 模型
-    计算 query-document 对的相关性分数。
+    对混合检索后的父块候选列表进行语义精排。
 
     用法：
         reranker = Reranker()
-        results = reranker.rerank(query="什么是人工智能", candidates=[...])
+        results = reranker.rerank(query, candidates)
     """
     _instance = None
 
@@ -51,26 +31,33 @@ class Reranker:
             cls._instance._model = None
         return cls._instance
 
+    def _get_device(self) -> str:
+        """自动检测可用设备：CUDA > CPU"""
+        try:
+            import torch
+            if torch.cuda.is_available():
+                logger.info("Using CUDA device: %s", torch.cuda.get_device_name(0))
+                return "cuda"
+        except ImportError:
+            pass
+        return "cpu"
+
     def load(self):
+        """加载 CrossEncoder 模型（懒加载）"""
         if self._model is None:
-            model_path = _resolve_model_path(settings.reranker_model_name)
-            # 模型未下载完成时跳过
+            model_path = resolve_model_path(settings.reranker_model_name)
             if model_path == settings.reranker_model_name:
-                print("[Reranker] Model not available locally, skipping")
+                logger.warning("Reranker model not available locally, skipping")
                 return None
-            os.environ["TRANSFORMERS_OFFLINE"] = "1"
-            os.environ["HF_HUB_OFFLINE"] = "1"
+            set_offline_mode()
+            device = self._get_device()
             try:
-                import signal
-                print(f"[Reranker] Loading model from: {model_path}")
-                self._model = CrossEncoder(
-                    model_path,
-                    trust_remote_code=True
-                )
+                logger.info("Loading reranker model from: %s (device=%s)", model_path, device)
+                self._model = CrossEncoder(model_path, device=device, trust_remote_code=True)
                 self._model.model.eval()
-                print("[Reranker] Model loaded successfully")
+                logger.info("Reranker model loaded successfully")
             except Exception as e:
-                print(f"[Reranker] Failed to load: {e}")
+                logger.error("Failed to load reranker: %s", e)
                 self._model = None
         return self._model
 
@@ -79,19 +66,17 @@ class Reranker:
 
         参数:
             query: 用户查询文本
-            candidates: 候选列表，每项格式为:
-                {"parent_id": int, "score": float, "child_count": int}
+            candidates: 候选列表 [{parent_id, score, child_count}]
 
         返回:
-            重排序后的结果列表，按 rerank_score 降序排列，每项包含:
-                - parent_id: 父块 ID
-                - content: 父块内容
-                - source_doc: 来源文档名
-                - rerank_score: CrossEncoder 相关性分数
-                - fusion_score: 融合检索阶段的分数
-                - child_count: 命中子块数
+            重排序结果列表，按 rerank_score 降序，每项含：
+            parent_id, content, source_doc, rerank_score, fusion_score, child_count
         """
         model = self.load()
+        if model is None:
+            logger.warning("Reranker not available, returning candidates as-is")
+            return candidates
+
         parent_ids = [c["parent_id"] for c in candidates]
 
         # 获取父块内容
@@ -101,8 +86,10 @@ class Reranker:
                 f"SELECT id, content, source_doc FROM parent_chunks WHERE id IN ({placeholders})",
                 parent_ids
             ).fetchall()
-        content_map = {r["id"]: {"content": r["content"], "source_doc": r["source_doc"]}
-                       for r in rows}
+        content_map = {
+            r["id"]: {"content": r["content"], "source_doc": r["source_doc"]}
+            for r in rows
+        }
 
         # 构建 query-doc pairs
         pairs = []
@@ -117,7 +104,11 @@ class Reranker:
             return []
 
         # 计算重排序分数
-        scores = model.predict(pairs)
+        try:
+            scores = model.predict(pairs)
+        except Exception as e:
+            logger.error("Reranker predict failed: %s", e)
+            return candidates
 
         results = []
         for orig_idx, score in zip(valid_indices, scores):
@@ -129,7 +120,7 @@ class Reranker:
                 "source_doc": info["source_doc"],
                 "rerank_score": float(score),
                 "fusion_score": candidates[orig_idx]["score"],
-                "child_count": candidates[orig_idx]["child_count"]
+                "child_count": candidates[orig_idx]["child_count"],
             })
 
         results.sort(key=lambda x: x["rerank_score"], reverse=True)
@@ -138,23 +129,13 @@ class Reranker:
 
 def retrieve_and_rerank(query: str, query_emb: np.ndarray,
                         faiss_index_mgr,
-                        progress_callback: Optional[Callable] = None) -> dict:
-    """完整检索+重排序管线
+                        progress_callback=None) -> dict:
+    """完整检索 + 重排序管线（便捷函数）
 
-    流程：查询改写 → 混合检索 → 子块→父块映射 → 重排序 → 取 Top-K
-
-    参数:
-        query: 用户查询文本
-        query_emb: 查询的向量嵌入
-        faiss_index_mgr: FAISS 索引管理器实例
-        progress_callback: 进度回调函数，接收状态字符串
+    流程：混合检索 → 子块→父块映射 → 重排序 → 取 Top-K
 
     返回:
-        {
-            "reranked": 最终重排序结果列表,
-            "search_results": 混合检索原始结果,
-            "total": 重排序后的候选总数
-        }
+        {"reranked": [...], "search_results": {...}, "total": int}
     """
     if progress_callback:
         progress_callback("查询改写")
@@ -165,7 +146,6 @@ def retrieve_and_rerank(query: str, query_emb: np.ndarray,
     if progress_callback:
         progress_callback("混合检索")
 
-    # 混合检索 → 子块→父块映射
     search_results = hybrid_search(query, query_emb, faiss_index_mgr)
     parent_results = search_results["parent_results"]
 
@@ -175,16 +155,15 @@ def retrieve_and_rerank(query: str, query_emb: np.ndarray,
     if progress_callback:
         progress_callback("重排序")
 
-    # 重排序
     reranker = Reranker()
     try:
         reranked = reranker.rerank(query, parent_results)
     except Exception as e:
-        print(f"[Reranker] Error: {e}, using fusion scores as fallback")
+        logger.error("Reranker error: %s, using fusion scores", e)
         reranked = parent_results
 
     return {
         "reranked": reranked[:settings.final_parent_top_k],
         "search_results": search_results,
-        "total": len(reranked)
+        "total": len(reranked),
     }

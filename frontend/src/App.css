@@ -4,10 +4,19 @@
    ═══════════════════════════════════════ */
 
 :root {
-  --coral: #FF6B6B;
-  --coral-dark: #e85d5d;
-  --coral-light: #fff0f0;
-  --coral-glow: rgba(255, 107, 107, 0.15);
+  /* 暖橙品牌（电商客服友好感） */
+  --primary: #F97316;
+  --primary-dark: #EA580C;
+  --primary-light: #FFF7ED;
+  --primary-glow: rgba(249, 115, 22, 0.15);
+  --primary-gradient: linear-gradient(135deg, #F97316, #fb923c);
+
+  /* 保留旧变量名兼容 */
+  --coral: #F97316;
+  --coral-dark: #EA580C;
+  --coral-light: #FFF7ED;
+  --coral-glow: rgba(249, 115, 22, 0.15);
+
   --navy: #1a1a2e;
   --gray-50: #F8F9FA;
   --gray-100: #F0F2F5;
@@ -87,7 +96,7 @@ body {
 .topbar-logo {
   width: 32px;
   height: 32px;
-  background: linear-gradient(135deg, var(--coral), #ff8e8e);
+  background: var(--primary-gradient);
   border-radius: 9px;
   display: flex;
   align-items: center;
@@ -198,7 +207,7 @@ body {
   padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
   scroll-behavior: smooth;
 }
 
@@ -224,14 +233,25 @@ body {
 .message.assistant { align-self: flex-start; }
 
 .avatar {
-  width: 30px; height: 30px;
+  width: 36px; height: 36px;
   border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   font-size: 14px; flex-shrink: 0; margin-top: 4px;
 }
 
-.avatar.user-avatar { background: var(--coral-light); }
-.avatar.ai-avatar { background: var(--gray-100); }
+.avatar.user-avatar {
+  background: var(--primary-gradient);
+  color: white;
+  font-size: 15px;
+  box-shadow: 0 2px 6px var(--coral-glow);
+}
+
+.avatar.ai-avatar {
+  background: linear-gradient(135deg, #8B5CF6, #A78BFA);
+  color: white;
+  font-size: 15px;
+  box-shadow: 0 2px 6px rgba(139, 92, 246, 0.25);
+}
 
 .bubble {
   padding: 10px 16px;
@@ -253,10 +273,11 @@ body {
 .bubble strong { font-weight: 600; }
 
 .message.user .bubble {
-  background: var(--coral);
-  color: white;
+  background: var(--primary-light);
+  color: var(--navy);
   border-radius: 18px 18px 4px 18px;
   box-shadow: var(--shadow-xs);
+  border: 1px solid #fed7aa;
 }
 
 .message.assistant .bubble {
@@ -348,7 +369,7 @@ body {
 
 .welcome-icon {
   width: 80px; height: 80px;
-  background: linear-gradient(135deg, var(--coral-light), #ffe8e8);
+  background: linear-gradient(135deg, var(--primary-light), #fed7aa);
   border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   font-size: 36px;
@@ -463,7 +484,7 @@ body {
   width: 40px; height: 40px;
   border: none;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--coral), #ff8e8e);
+  background: var(--primary-gradient);
   color: white;
   cursor: pointer;
   font-size: 16px;
@@ -643,3 +664,105 @@ body {
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--gray-200); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--gray-300); }
+
+/* ═══════ Feedback Buttons ═══════ */
+
+.feedback-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 20px 0;
+}
+
+.feedback-label {
+  font-size: 12px;
+  color: var(--gray-400);
+}
+
+.feedback-btn {
+  padding: 4px 12px;
+  border: 1.5px solid var(--gray-200);
+  border-radius: var(--radius-full);
+  background: var(--white);
+  color: var(--gray-500);
+  cursor: pointer;
+  font-size: 12px;
+  font-family: var(--font);
+  transition: all var(--transition);
+}
+
+.feedback-btn:hover:not(:disabled) {
+  border-color: var(--coral);
+  color: var(--coral);
+  background: var(--coral-light);
+}
+
+.feedback-btn.active {
+  border-color: var(--coral);
+  background: var(--coral);
+  color: white;
+}
+
+.feedback-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ═══════ Retry Button ═══════ */
+
+.retry-btn {
+  padding: 8px 20px;
+  border: 1.5px solid var(--coral);
+  border-radius: var(--radius-full);
+  background: var(--white);
+  color: var(--coral);
+  cursor: pointer;
+  font-size: 13px;
+  font-family: var(--font);
+  transition: all var(--transition);
+  margin-top: 8px;
+}
+
+.retry-btn:hover {
+  background: var(--coral);
+  color: white;
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ═══════ Send Button Spinner ═══════ */
+
+.send-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+/* ═══════ Textarea Input ═══════ */
+
+.chat-textarea {
+  flex: 1;
+  padding: 10px 16px;
+  border: 1.5px solid var(--gray-200);
+  border-radius: var(--radius-xl);
+  font-size: 14px;
+  font-family: var(--font);
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition);
+  background: var(--gray-50);
+  line-height: 1.5;
+  resize: none;
+  max-height: 120px;
+  min-height: 42px;
+}
+
+.chat-textarea:focus {
+  border-color: var(--coral);
+  box-shadow: 0 0 0 3px var(--coral-glow);
+  background: var(--white);
+}
+
+.chat-textarea::placeholder { color: var(--gray-400); }

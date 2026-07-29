@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+*.egg-info/
 
 # Env
 .env
@@ -26,3 +27,29 @@ frontend/dist/
 # OS
 .DS_Store
 Thumbs.db
+
+# Claude
+.claude/
+
+# Evaluation
+evaluation/__pycache__/
+evaluation/results.json
+evaluation/results_200.json
+
+# Docs (internal analysis, not for public)
+docs/engineering-review.md
+docs/superpowers/
+.superpowers/
+
+# Docker
+.dockerignore
+
+# Logs
+*.log
+
+# Temp test scripts
+*.pyc
+eval_*.py
+llm_judge.py
+.env.bak
+.env.temp

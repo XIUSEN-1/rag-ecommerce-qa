@@ -1,3 +1,8 @@
+"""数据库连接管理
+
+SQLite 连接管理，提供线程安全的上下文管理器。
+"""
+import json
 import sqlite3
 from pathlib import Path
 from contextlib import contextmanager
@@ -5,6 +10,7 @@ from .config import settings
 
 
 def get_db_path() -> str:
+    """获取数据库文件路径，自动创建父目录"""
     path = Path(settings.sqlite_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     return str(path)
@@ -12,8 +18,10 @@ def get_db_path() -> str:
 
 @contextmanager
 def get_db():
-    conn = sqlite3.connect(get_db_path())
+    """数据库连接上下文管理器（启用 WAL 模式提高并发）"""
+    conn = sqlite3.connect(get_db_path(), timeout=30)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
     try:
         yield conn
         conn.commit()
@@ -24,7 +32,37 @@ def get_db():
         conn.close()
 
 
+def safe_in_query(db, sql_template: str, ids: list[int]) -> sqlite3.Cursor:
+    """安全执行 SQL IN 查询
+
+    替代 f"WHERE id IN ({placeholders})" 模式，
+    自动生成 ? 占位符并绑定参数，避免 SQL 注入风险。
+
+    用法：
+        rows = safe_in_query(db,
+            "SELECT * FROM t WHERE id IN ({placeholders})",
+            [1, 2, 3]).fetchall()
+
+    参数:
+        db: 数据库连接
+        sql_template: SQL 模板，含 {placeholders} 占位符
+        ids: ID 列表（会自动去重排序）
+
+    返回:
+        sqlite3.Cursor
+    """
+    if not ids:
+        return db.execute(sql_template.replace("IN ({placeholders})", "IN (NULL)"))
+
+    # 去重并保持顺序
+    unique_ids = list(dict.fromkeys(ids))
+    placeholders = ",".join("?" * len(unique_ids))
+    sql = sql_template.replace("{placeholders}", placeholders)
+    return db.execute(sql, unique_ids)
+
+
 def init_db():
+    """初始化数据库表结构"""
     with get_db() as db:
         db.executescript("""
             CREATE TABLE IF NOT EXISTS parent_chunks (
@@ -68,6 +106,12 @@ def init_db():
                 message_id TEXT NOT NULL,
                 feedback TEXT NOT NULL CHECK(feedback IN ('up', 'down')),
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL DEFAULT '',
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
 
             CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, created_at);

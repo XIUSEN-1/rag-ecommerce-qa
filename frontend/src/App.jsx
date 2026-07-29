@@ -3,11 +3,22 @@ import ChatBox from './components/ChatBox'
 
 export default function App() {
   const [sessionId, setSessionId] = useState('')
+  const [error, setError] = useState('')
 
   useEffect(() => {
+    let cancelled = false
     fetch('/api/session', { method: 'POST' })
-      .then(r => r.json())
-      .then(d => setSessionId(d.session_id))
+      .then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        return r.json()
+      })
+      .then(d => {
+        if (!cancelled) setSessionId(d.session_id)
+      })
+      .catch(e => {
+        if (!cancelled) setError(`无法创建会话: ${e.message}`)
+      })
+    return () => { cancelled = true }
   }, [])
 
   return (
@@ -30,6 +41,16 @@ export default function App() {
       <main className="main">
         {sessionId ? (
           <ChatBox sessionId={sessionId} />
+        ) : error ? (
+          <div className="connecting">
+            <p>❌ {error}</p>
+            <button
+              className="retry-btn"
+              onClick={() => { setError(''); setSessionId(''); window.location.reload() }}
+            >
+              重新连接
+            </button>
+          </div>
         ) : (
           <div className="connecting">
             <div className="connecting-spinner" />

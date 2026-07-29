@@ -194,7 +194,7 @@ rag-ecommerce-qa/
 
 | 层次 | 技术 | 选型理由 |
 |:----|:----|:---------|
-| 前端 | React 18 + Vite | 大厂主流 |
+| 前端 | React 18 + Vite | 并发渲染 |
 | 后端 | Python FastAPI | 异步 SSE 流式支持 |
 | 嵌入 | BAAI/bge-large-zh-v1.5 | 中文最优、免费本地部署 |
 | 精排 | BGE-Reranker | 语义重排序提升准确率 |
